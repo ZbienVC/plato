@@ -41,3 +41,5 @@ Frontend deploys to Vercel (`vercel.json` handles the SPA rewrite). The Express 
 ## Status / roadmap
 
 Core logging, streaks, and meal plans are live. The Stripe premium tier has routes in `server/routes/billing.ts` but the `stripe` package is not installed by default. Password-reset emails are not sent yet (see the TODO in `server/routes/authReset.ts`), so resets only complete in development.
+
+Until then, the owner can set a new password for any account from the Railway service shell: `railway ssh`, then `npm run set-password -- someone@example.com 'new-password'`.

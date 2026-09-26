@@ -10,7 +10,8 @@
         "preview": "vite preview",
         "lint": "eslint .",
         "dev:full": "tsx server.ts",
-        "dev": "vite"
+        "dev": "vite",
+        "set-password": "tsx server/scripts/set-password.ts"
     },
     "dependencies": {
         "@tailwindcss/vite": "^4.2.1",
