@@ -93,9 +93,11 @@ export function authResetRouter(ctx: any) {
       //   });
       // ---------------------------------------------------------------------
 
-      if (isProd && mailConfigured) {
-        // Production with a configured provider: the mail send above is the
-        // only delivery channel; do not leak the token.
+      if (isProd || mailConfigured) {
+        // Never hand the token to the caller in production: anyone can type
+        // any email into this form, so returning it would let them reset
+        // someone else's password. Until mail delivery above is wired up,
+        // production resets need that integration to reach the user.
         return res.status(200).json({ ok: true });
       }
 

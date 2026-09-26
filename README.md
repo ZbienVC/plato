@@ -16,12 +16,13 @@ Plato replaces manual macro tracking with a fast logging flow backed by the USDA
 - **Backend:** Express + TypeScript (`server.ts`), run via `tsx`
 - **Database:** SQLite (`better-sqlite3`)
 - **Auth:** JWT, bcrypt password hashing
-- **Nutrition data:** USDA FoodData Central API
+- **Nutrition data:** USDA FoodData Central API, Open Food Facts (barcodes)
+- **AI logging:** Anthropic API (voice and photo meal estimates, premium only, called server side)
 - **Hosting:** Vercel (frontend), Railway (backend)
 
 ## Architecture
 
-The Express server in `server.ts` owns auth, meal/water/weight logging, and profile endpoints under `/api/*`, backed by a local SQLite database. In production it also serves the built Vite frontend directly (`app.get('*', ...)` fallback to `index.html`), so the whole app can run as a single Railway service; the Vercel deployment is a separate static frontend that talks to the Railway API via `VITE_API_URL`. USDA lookups are proxied server-side so the API key never reaches the client, and fall back to USDA's public `DEMO_KEY` (rate-limited) when no key is configured.
+The Express server in `server.ts` owns auth, meal/water/weight logging, and profile endpoints under `/api/*`, backed by a local SQLite database (`plato.db` in dev, `/app/data/plato.db` in production, so mount a Railway volume at `/app/data`). Meal plans, recipes, password reset, billing and AI logging live in `server/routes/`. In production it also serves the built Vite frontend directly (`app.get('*', ...)` fallback to `index.html`), so the whole app can run as a single Railway service; the Vercel deployment is a separate static frontend that talks to the Railway API via `VITE_API_URL`. USDA lookups are proxied server-side so the API key never reaches the client, and fall back to USDA's public `DEMO_KEY` (rate-limited) when no key is configured.
 
 ## Running locally
 
@@ -35,8 +36,8 @@ Or run the frontend only against a remote API with `npm run dev`.
 
 ## Deployment
 
-Frontend deploys to Vercel (`vercel.json` handles the SPA rewrite). The Express backend deploys to Railway; point the Vercel frontend at it via `VITE_API_URL`. Both need `JWT_SECRET` set to a real random value — the server refuses to boot in production without it.
+Frontend deploys to Vercel (`vercel.json` handles the SPA rewrite). The Express backend deploys to Railway; point the Vercel frontend at it via `VITE_API_URL`. Both need `JWT_SECRET` set to a real random value; the server refuses to boot in production without it. See `.env.example` for the other variables (`ANTHROPIC_API_KEY`, `APP_URL`, Stripe).
 
 ## Status / roadmap
 
-Core logging, streaks, and meal plans are live. Stripe-based premium tier is scaffolded in `.env.example` but not yet wired up.
+Core logging, streaks, and meal plans are live. The Stripe premium tier has routes in `server/routes/billing.ts` but the `stripe` package is not installed by default. Password-reset emails are not sent yet (see the TODO in `server/routes/authReset.ts`), so resets only complete in development.

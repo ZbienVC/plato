@@ -212,6 +212,10 @@ export function billingRouter(ctx: any) {
             .status(400)
             .json({ error: 'invalid signature', detail: String(verifyErr) });
         }
+      } else if (process.env.NODE_ENV === 'production') {
+        // Unsigned events could mark any account premium, so production
+        // requires STRIPE_WEBHOOK_SECRET and a valid signature.
+        return res.status(400).json({ error: 'missing webhook signature or secret' });
       } else {
         // No secret configured: best-effort parse (dev only).
         event =

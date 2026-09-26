@@ -2,6 +2,7 @@
     "name": "plato",
     "version": "0.0.0",
     "private": true,
+    "description": "Plato: nutrition and meal-planning app (React + Vite frontend, Express + SQLite API) with USDA food search, macro tracking and AI meal logging.",
     "type": "module",
     "scripts": {
         "build": "vite build",

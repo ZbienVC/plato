@@ -18,8 +18,6 @@
  *   GET  /api/streak          - get current streak
  *
  * Environment variables:
- *   SUPABASE_URL          - your Supabase project URL
- *   SUPABASE_SERVICE_KEY  - service role key (server-side only)
  *   USDA_API_KEY          - optional, increases rate limits (https://fdc.nal.usda.gov/api-guide.html)
  *   PORT                  - server port (default 3000)
  *   JWT_SECRET            - for session tokens
@@ -47,6 +45,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = parseInt(process.env.PORT || '3000');
+// The fallback is public (it is in this repo), so production must set its own.
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET must be set in production');
+}
 const JWT_SECRET = process.env.JWT_SECRET || 'plato-dev-secret-change-in-prod';
 const USDA_API_KEY = process.env.USDA_API_KEY || 'DEMO_KEY'; // DEMO_KEY works, just rate-limited
 

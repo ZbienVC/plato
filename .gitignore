@@ -41,3 +41,8 @@ _markqa.html
 # local sqlite
 plato.db
 plato.db-*
+
+# Deploy config and local data
+.vercel
+*.db
+*.db-*
