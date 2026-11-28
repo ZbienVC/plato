@@ -1,5 +1,6 @@
 import express from 'express';
 import { randomUUID } from 'crypto';
+import { checkBarcode, checkPhotoMediaType, checkVoiceText } from '../aiInput';
 
 export function aiRouter(ctx: any) {
   const { authMiddleware } = ctx as { db: any; authMiddleware: any; signToken?: any };
@@ -102,10 +103,11 @@ export function aiRouter(ctx: any) {
   // GET /api/food/barcode/:code -> look up a product on OpenFoodFacts (no key)
   router.get('/api/food/barcode/:code', authMiddleware, async (req: any, res) => {
     try {
-      const code = String(req.params.code || '').trim();
-      if (!code) {
-        return res.status(400).json({ error: 'barcode required' });
+      const codeCheck = checkBarcode(req.params.code);
+      if (!codeCheck.ok) {
+        return res.status(400).json({ error: codeCheck.error });
       }
+      const code = codeCheck.value;
 
       const url =
         `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json` +
@@ -144,7 +146,8 @@ export function aiRouter(ctx: any) {
 
       return res.status(200).json({ food });
     } catch (err) {
-      return res.status(500).json({ error: 'barcode_lookup_failed', detail: String(err) });
+      console.error('[ai] barcode_lookup_failed:', err);
+      return res.status(500).json({ error: 'barcode_lookup_failed' });
     }
   });
 
@@ -153,10 +156,11 @@ export function aiRouter(ctx: any) {
   router.post('/api/ai/voice', authMiddleware, async (req: any, res) => {
     try {
       const body = req.body || {};
-      const text = typeof body.text === 'string' ? body.text.trim() : '';
-      if (!text) {
-        return res.status(400).json({ error: 'text required' });
+      const textCheck = checkVoiceText(body.text);
+      if (!textCheck.ok) {
+        return res.status(400).json({ error: textCheck.error });
       }
+      const text = textCheck.value;
 
       const KEY = process.env.ANTHROPIC_API_KEY;
       if (!KEY) {
@@ -174,10 +178,12 @@ export function aiRouter(ctx: any) {
         ]);
         return res.status(200).json({ meal });
       } catch (parseErr) {
-        return res.status(502).json({ error: 'could not parse meal', detail: String(parseErr) });
+        console.error('[ai] could not parse meal:', parseErr);
+        return res.status(502).json({ error: 'could not parse meal' });
       }
     } catch (err) {
-      return res.status(500).json({ error: 'ai_voice_failed', detail: String(err) });
+      console.error('[ai] ai_voice_failed:', err);
+      return res.status(500).json({ error: 'ai_voice_failed' });
     }
   });
 
@@ -187,10 +193,14 @@ export function aiRouter(ctx: any) {
     try {
       const body = req.body || {};
       const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64 : '';
-      const mediaType = typeof body.mediaType === 'string' ? body.mediaType : 'image/jpeg';
       if (!imageBase64) {
         return res.status(400).json({ error: 'imageBase64 required' });
       }
+      const typeCheck = checkPhotoMediaType(body.mediaType);
+      if (!typeCheck.ok) {
+        return res.status(400).json({ error: typeCheck.error });
+      }
+      const mediaType = typeCheck.value;
 
       const KEY = process.env.ANTHROPIC_API_KEY;
       if (!KEY) {
@@ -215,10 +225,12 @@ export function aiRouter(ctx: any) {
         ]);
         return res.status(200).json({ meal });
       } catch (parseErr) {
-        return res.status(502).json({ error: 'could not parse meal', detail: String(parseErr) });
+        console.error('[ai] could not parse meal:', parseErr);
+        return res.status(502).json({ error: 'could not parse meal' });
       }
     } catch (err) {
-      return res.status(500).json({ error: 'ai_photo_failed', detail: String(err) });
+      console.error('[ai] ai_photo_failed:', err);
+      return res.status(500).json({ error: 'ai_photo_failed' });
     }
   });
 
