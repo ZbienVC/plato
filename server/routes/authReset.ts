@@ -24,8 +24,8 @@ export function authResetRouter(ctx: any) {
   }
 
   // A mail provider is considered configured if any of these env vars are set.
-  // When none are configured we treat the environment as "dev/testable" and
-  // surface the reset token in the response + log so the flow can be exercised.
+  // Without one, the reset token is only surfaced when RESET_DEV_TOKEN=1 is set
+  // outside production (see the request handler below).
   function hasMailProvider(): boolean {
     return Boolean(
       process.env.MAIL_PROVIDER ||
@@ -93,14 +93,18 @@ export function authResetRouter(ctx: any) {
       //   });
       // ---------------------------------------------------------------------
 
-      if (isProd && mailConfigured) {
-        // Production with a configured provider: the mail send above is the
-        // only delivery channel; do not leak the token.
+      // Only hand the token back when a developer has switched this on for
+      // local testing. Anyone can type any email into this form, so returning
+      // the token (or writing the link to logs) would let them take over that
+      // account. This stays closed even if NODE_ENV is missing on a deploy.
+      const devTokenAllowed = !isProd && process.env.RESET_DEV_TOKEN === '1';
+
+      if (mailConfigured || !devTokenAllowed) {
         return res.status(200).json({ ok: true });
       }
 
-      // Dev / no-mail-provider path: log the link and return the token so the
-      // reset flow is testable end to end without a mail integration.
+      // Local testing only (RESET_DEV_TOKEN=1): log the link and return the
+      // token so the reset flow can be tried end to end without email.
       // eslint-disable-next-line no-console
       console.log(`[authReset] Password reset link for ${user.email}: ${resetLink}`);
       return res.status(200).json({ ok: true, devToken: token });
