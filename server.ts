@@ -40,6 +40,7 @@ import { recipesRouter } from './server/routes/recipes';
 import { authResetRouter } from './server/routes/authReset';
 import { billingRouter, requirePremium } from './server/routes/billing';
 import { aiRouter } from './server/routes/ai';
+import { resolveJwtSecret, createRateLimiter } from './server/security';
 
 dotenv.config();
 
@@ -47,7 +48,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = parseInt(process.env.PORT || '3000');
-const JWT_SECRET = process.env.JWT_SECRET || 'plato-dev-secret-change-in-prod';
+const JWT_SECRET = resolveJwtSecret(process.env);
+// Login attempts: 10 per 15 minutes per IP.
+const loginLimiter = createRateLimiter(10, 15 * 60 * 1000);
 const USDA_API_KEY = process.env.USDA_API_KEY || 'DEMO_KEY'; // DEMO_KEY works, just rate-limited
 
 // â”€â”€â”€ SQLite Database â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -239,6 +242,7 @@ async function getUSDAFood(fdcId: string) {
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1); // behind Railway's proxy, so req.ip is the real client
   app.use(cors({ origin: true, credentials: true }));
   app.use('/api/billing/webhook', express.raw({ type: 'application/json' }));
   app.use(express.json());
@@ -277,6 +281,9 @@ async function startServer() {
   });
 
   app.post('/api/auth/login', async (req, res) => {
+    if (!loginLimiter.allow(req.ip || 'unknown')) {
+      return res.status(429).json({ error: 'Too many login attempts. Try again in a few minutes.' });
+    }
     try {
       const { email, password } = req.body;
       const user: any = db.prepare('SELECT * FROM users WHERE email = ?').get(email?.toLowerCase());
