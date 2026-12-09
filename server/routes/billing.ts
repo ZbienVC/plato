@@ -1,5 +1,6 @@
 import express from 'express';
 import { randomUUID } from 'crypto';
+import { decideWebhook } from '../webhookGuard';
 
 const CONFIGURED = !!process.env.STRIPE_SECRET_KEY;
 
@@ -198,22 +199,23 @@ export function billingRouter(ctx: any) {
         hint: 'set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET',
       });
     }
+    // Decide before doing anything: a request with no valid signature must
+    // never be able to mark a user as premium.
+    const decision = decideWebhook(process.env, req.headers['stripe-signature']);
+    if (decision.action === 'reject') {
+      return res.status(decision.status).json({ error: decision.error });
+    }
     try {
-      const stripe = await getStripe();
-      const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-      const sig = req.headers['stripe-signature'];
-
       let event: any;
-      if (webhookSecret && sig) {
+      if (decision.action === 'verify') {
+        const stripe = await getStripe();
         try {
-          event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
-        } catch (verifyErr) {
-          return res
-            .status(400)
-            .json({ error: 'invalid signature', detail: String(verifyErr) });
+          event = stripe.webhooks.constructEvent(req.body, decision.signature, decision.secret);
+        } catch {
+          return res.status(400).json({ error: 'invalid signature' });
         }
       } else {
-        // No secret configured: best-effort parse (dev only).
+        // Local dev only, with no STRIPE_WEBHOOK_SECRET set.
         event =
           typeof req.body === 'string' || Buffer.isBuffer(req.body)
             ? JSON.parse(req.body.toString())
@@ -293,9 +295,8 @@ export function billingRouter(ctx: any) {
 
       return res.status(200).json({ received: true });
     } catch (err) {
-      return res
-        .status(500)
-        .json({ error: 'webhook handling failed', detail: String(err) });
+      console.error('[billing] webhook handling failed:', err);
+      return res.status(500).json({ error: 'webhook handling failed' });
     }
   });
 
