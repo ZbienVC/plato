@@ -1,6 +1,6 @@
 # Plato
 
-AI-assisted nutrition and meal-planning app — log meals, track macros, and get personalized targets without the spreadsheet.
+AI-assisted nutrition and meal-planning app. Log meals, track macros, and get personalized targets without the spreadsheet.
 
 <!-- TODO: add screenshot or GIF of the meal log / dashboard -->
 
@@ -35,7 +35,15 @@ Or run the frontend only against a remote API with `npm run dev`.
 
 ## Deployment
 
-Frontend deploys to Vercel (`vercel.json` handles the SPA rewrite). The Express backend deploys to Railway; point the Vercel frontend at it via `VITE_API_URL`. Both need `JWT_SECRET` set to a real random value — the server refuses to boot in production without it.
+Frontend deploys to Vercel (`vercel.json` handles the SPA rewrite). The Express backend deploys to Railway; point the Vercel frontend at it via `VITE_API_URL`. Both need `JWT_SECRET` set to a real random value, and the server refuses to boot in production without it.
+
+## Security
+
+- **No default secrets.** In production the server will not start without a real `JWT_SECRET` (`server/security.ts`).
+- **Login guessing is slowed down.** Sign-in allows 10 tries per 15 minutes per visitor (`server/security.ts`).
+- **Payments can't be faked.** In production, Stripe events without a valid signature are refused (`server/webhookGuard.ts`).
+- **Password resets are locked down.** The reset flow no longer lets one account take over another.
+- Each of these has tests: `node --experimental-strip-types --test server/*.test.ts`.
 
 ## Status / roadmap
 
