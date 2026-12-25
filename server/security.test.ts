@@ -21,3 +21,21 @@ test('rate limiter blocks after max and resets', () => {
   assert.ok(rl.allow('b', 3));
   assert.ok(rl.allow('a', 1001));
 });
+
+import { checkSignup } from './security.ts';
+
+test('checkSignup accepts a normal sign-up and cleans it', () => {
+  const r = checkSignup({ email: '  Sam@Example.com ', password: 'hunter22' });
+  assert.deepEqual(r, { ok: true, email: 'sam@example.com', username: 'sam', password: 'hunter22' });
+});
+test('checkSignup keeps a given username, trimmed and capped', () => {
+  const r = checkSignup({ email: 'a@b.co', password: 'secret1', username: '  ' + 'x'.repeat(80) });
+  assert.equal(r.ok && r.username.length, 50);
+});
+test('checkSignup refuses missing, non-text and bad values', () => {
+  for (const body of [undefined, {}, { email: 'a@b.co' }, { password: 'secret1' }, { email: ['a@b.co'], password: 'secret1' },
+    { email: 'a@b.co', password: 123456 }, { email: 'not-an-email', password: 'secret1' }, { email: 'a@b.co', password: '12345' },
+    { email: 'a@b.co', password: 'x'.repeat(201) }]) {
+    assert.equal(checkSignup(body).ok, false, JSON.stringify(body));
+  }
+});

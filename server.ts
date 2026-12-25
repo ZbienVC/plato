@@ -40,7 +40,7 @@ import { recipesRouter } from './server/routes/recipes';
 import { authResetRouter } from './server/routes/authReset';
 import { billingRouter, requirePremium } from './server/routes/billing';
 import { aiRouter } from './server/routes/ai';
-import { resolveJwtSecret, createRateLimiter } from './server/security';
+import { resolveJwtSecret, createRateLimiter, checkSignup } from './server/security';
 
 dotenv.config();
 
@@ -51,6 +51,8 @@ const PORT = parseInt(process.env.PORT || '3000');
 const JWT_SECRET = resolveJwtSecret(process.env);
 // Login attempts: 10 per 15 minutes per IP.
 const loginLimiter = createRateLimiter(10, 15 * 60 * 1000);
+// New accounts: 10 per hour per IP, so a script can't flood the database or burn CPU on password hashing.
+const signupLimiter = createRateLimiter(10, 60 * 60 * 1000);
 const USDA_API_KEY = process.env.USDA_API_KEY || 'DEMO_KEY'; // DEMO_KEY works, just rate-limited
 
 // â”€â”€â”€ SQLite Database â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -259,17 +261,21 @@ async function startServer() {
 
   // â”€â”€ Auth â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   app.post('/api/auth/signup', async (req, res) => {
+    if (!signupLimiter.allow(req.ip || 'unknown')) {
+      return res.status(429).json({ error: 'Too many new accounts from here. Try again later.' });
+    }
     try {
-      const { email, username, password } = req.body;
-      if (!email || !password) return res.status(400).json({ error: 'email and password required' });
+      const input = checkSignup(req.body);
+      if (!input.ok) return res.status(400).json({ error: input.error });
+      const { email, username, password } = input;
 
-      const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email.toLowerCase());
+      const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
       if (existing) return res.status(409).json({ error: 'Email already in use' });
 
       const id = randomUUID();
       const hash = await bcrypt.hash(password, 10);
       db.prepare('INSERT INTO users (id, email, username, password_hash) VALUES (?, ?, ?, ?)').run(
-        id, email.toLowerCase(), username || email.split('@')[0], hash
+        id, email, username, hash
       );
       db.prepare('INSERT INTO profiles (user_id) VALUES (?)').run(id);
 

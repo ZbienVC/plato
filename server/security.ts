@@ -41,3 +41,35 @@ export function createRateLimiter(max: number, windowMs: number): RateLimiter {
     },
   };
 }
+
+/** Same minimum the sign-up form and the password reset route already use. */
+export const MIN_PASSWORD_LENGTH = 6;
+
+export type SignupInput =
+  | { ok: true; email: string; username: string; password: string }
+  | { ok: false; error: string };
+
+/**
+ * Checks a sign-up body before anything touches the database. Refuses
+ * non-text values, an email without an @, a password under the minimum, and
+ * overlong fields (bcrypt only reads the first 72 bytes of a password anyway).
+ */
+export function checkSignup(body: unknown): SignupInput {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (typeof b.email !== 'string' || typeof b.password !== 'string') {
+    return { ok: false, error: 'email and password required' };
+  }
+  const email = b.email.trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: 'Enter a valid email address' };
+  }
+  if (b.password.length < MIN_PASSWORD_LENGTH) {
+    return { ok: false, error: `password must be at least ${MIN_PASSWORD_LENGTH} characters` };
+  }
+  if (b.password.length > 200) {
+    return { ok: false, error: 'password is too long' };
+  }
+  const rawName = typeof b.username === 'string' ? b.username.trim() : '';
+  const username = (rawName || email.split('@')[0]).slice(0, 50);
+  return { ok: true, email, username, password: b.password };
+}
