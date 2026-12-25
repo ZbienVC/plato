@@ -39,3 +39,16 @@ test('checkSignup refuses missing, non-text and bad values', () => {
     assert.equal(checkSignup(body).ok, false, JSON.stringify(body));
   }
 });
+
+import { normalizeEmail } from './security.ts';
+
+test('login email is cleaned the same way as sign-up (trailing space, capitals)', () => {
+  const signup = checkSignup({ email: 'Owner@Example.com ', password: 'hunter22' });
+  assert.ok(signup.ok);
+  for (const typed of ['owner@example.com ', ' OWNER@example.com', 'Owner@Example.com\t']) {
+    assert.equal(normalizeEmail(typed), signup.email);
+  }
+});
+test('normalizeEmail turns non-text values into an empty string', () => {
+  for (const v of [undefined, null, 42, ['a@b.co'], { email: 'a@b.co' }]) assert.equal(normalizeEmail(v), '');
+});

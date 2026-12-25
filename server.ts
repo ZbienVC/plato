@@ -40,7 +40,7 @@ import { recipesRouter } from './server/routes/recipes';
 import { authResetRouter } from './server/routes/authReset';
 import { billingRouter, requirePremium } from './server/routes/billing';
 import { aiRouter } from './server/routes/ai';
-import { resolveJwtSecret, createRateLimiter, checkSignup } from './server/security';
+import { resolveJwtSecret, createRateLimiter, checkSignup, normalizeEmail } from './server/security';
 
 dotenv.config();
 
@@ -291,8 +291,10 @@ async function startServer() {
       return res.status(429).json({ error: 'Too many login attempts. Try again in a few minutes.' });
     }
     try {
-      const { email, password } = req.body;
-      const user: any = db.prepare('SELECT * FROM users WHERE email = ?').get(email?.toLowerCase());
+      // Clean the email exactly like sign-up does, or "you@x.com " can't log in.
+      const email = normalizeEmail(req.body?.email);
+      const password = req.body?.password;
+      const user: any = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
       if (!user) return res.status(401).json({ error: 'Invalid credentials' });
 
       const ok = await bcrypt.compare(password, user.password_hash);

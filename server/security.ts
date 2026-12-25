@@ -45,6 +45,14 @@ export function createRateLimiter(max: number, windowMs: number): RateLimiter {
 /** Same minimum the sign-up form and the password reset route already use. */
 export const MIN_PASSWORD_LENGTH = 6;
 
+/**
+ * Cleans an email the same way everywhere (sign-up, login, password reset):
+ * trimmed and lower-cased. Anything that is not text becomes ''.
+ */
+export function normalizeEmail(raw: unknown): string {
+  return typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+}
+
 export type SignupInput =
   | { ok: true; email: string; username: string; password: string }
   | { ok: false; error: string };
@@ -59,7 +67,7 @@ export function checkSignup(body: unknown): SignupInput {
   if (typeof b.email !== 'string' || typeof b.password !== 'string') {
     return { ok: false, error: 'email and password required' };
   }
-  const email = b.email.trim().toLowerCase();
+  const email = normalizeEmail(b.email);
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, error: 'Enter a valid email address' };
   }
